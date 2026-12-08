@@ -1,0 +1,48 @@
+name: Build Zomfas APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Unpack project
+        run: unzip -o Zomfas.zip -d project
+
+      - name: Set app icon
+        run: |
+          for f in icon.png icon.jpg icon.jpeg icon.webp; do
+            if [ -f "$f" ]; then
+              convert "$f" -resize 512x512^ -gravity center -extent 512x512 \
+                project/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+              break
+            fi
+          done
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: |
+          cd project
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Zomfas.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ github.run_number }}" Zomfas.apk --title "Zomfas ${{ github.run_number }}" --notes "Готовый APK"
